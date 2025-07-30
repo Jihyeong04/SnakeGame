@@ -1,0 +1,4 @@
+gffg,9
+lee,0
+lee,0
+gffg,0
