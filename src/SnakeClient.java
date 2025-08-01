@@ -18,7 +18,8 @@ public class SnakeClient extends JPanel implements KeyListener {
     boolean myAlive = true;
 
     Map<Integer, LinkedList<Point>> snakes = new HashMap<>();
-    Map<Integer, Integer> scores = new HashMap<>();
+    Map<Integer, Integer>
+            scores = new HashMap<>();
     Map<Integer, Boolean> alive = new HashMap<>();
     Point food = new Point(10, 10);
     List<Integer> rankings = new ArrayList<>();
