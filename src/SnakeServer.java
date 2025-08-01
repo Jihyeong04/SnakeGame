@@ -15,6 +15,8 @@ public class SnakeServer {
     static List<ClientHandler> clients = new ArrayList<>();
     static int playerIdSeq = 1;
     static List<Integer> rankings = new ArrayList<>();
+    static Map<Integer, String> nicknames = new HashMap<>();
+    static Map<Integer, int[]> colors = new HashMap<>();
 
     public static void main(String[] args) throws Exception {
         ServerSocket server = new ServerSocket(PORT);
@@ -90,6 +92,11 @@ public class SnakeServer {
         for (int id : alive.keySet()) {
             sb.append("ALIVE").append(id).append(":").append(alive.get(id) ? "1" : "0").append(";");
         }
+        for (int id : snakes.keySet()) {
+            sb.append("NAME").append(id).append(":").append(nicknames.getOrDefault(id, "플레이어")).append(";");
+            int[] c = colors.getOrDefault(id, new int[]{0,255,0});
+            sb.append("COLOR").append(id).append(":").append(c[0]).append(",").append(c[1]).append(",").append(c[2]).append(";");
+        }
         sb.append("RANK:");
         for (int i = 0; i < rankings.size(); i++) {
             sb.append(rankings.get(i));
@@ -126,6 +133,24 @@ public class SnakeServer {
                 out = new PrintWriter(socket.getOutputStream(), true);
                 BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
                 out.println("ID:" + id);
+
+                String nameLine = in.readLine();
+                if (nameLine != null && nameLine.startsWith("NAME:")) {
+                    nicknames.put(id, nameLine.substring(5));
+                } else {
+                    nicknames.put(id, "플레이어");
+                }
+                String colorLine = in.readLine();
+                if (colorLine != null && colorLine.startsWith("COLOR:")) {
+                    String[] rgb = colorLine.substring(6).split(",");
+                    int[] arr = new int[3];
+                    for (int i = 0; i < 3; i++) arr[i] = Integer.parseInt(rgb[i]);
+                    colors.put(id, arr);
+                } else {
+                    colors.put(id, new int[]{0,255,0});
+                }
+                broadcastState();
+
                 String line;
                 while ((line = in.readLine()) != null) {
                     if (line.startsWith("DIR:")) {
@@ -153,6 +178,8 @@ public class SnakeServer {
                     dirs.remove(id);
                     scores.remove(id);
                     alive.remove(id);
+                    nicknames.remove(id);
+                    colors.remove(id);
                 }
                 clients.remove(this);
                 try { socket.close(); } catch (IOException e) {}

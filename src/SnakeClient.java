@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
 
-
 public class SnakeClient extends JPanel implements KeyListener {
     final int TILE_SIZE = 20;
     final int WIDTH = 30, HEIGHT = 30;
@@ -20,20 +19,30 @@ public class SnakeClient extends JPanel implements KeyListener {
     Map<Integer, LinkedList<Point>> snakes = new HashMap<>();
     Map<Integer, Integer> scores = new HashMap<>();
     Map<Integer, Boolean> alive = new HashMap<>();
+    Map<Integer, String> nicknames = new HashMap<>();
+    Map<Integer, Color> colors = new HashMap<>();
     Point food = new Point(10, 10);
     List<Integer> rankings = new ArrayList<>();
 
     Socket socket;
     PrintWriter out;
+    String myName;
+    Color myColor;
 
     public SnakeClient() {
-        setPreferredSize(new Dimension(WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE + 90));
+        setPreferredSize(new Dimension(WIDTH * TILE_SIZE, HEIGHT * TILE_SIZE + 110));
         setBackground(Color.BLACK);
         setFocusable(true);
         addKeyListener(this);
+        myName = JOptionPane.showInputDialog(this, "닉네임을 입력하세요:");
+        if (myName == null || myName.isBlank()) myName = "플레이어";
+        myColor = JColorChooser.showDialog(this, "뱀 색상 고르기", Color.GREEN);
+        if (myColor == null) myColor = Color.GREEN;
         try {
             socket = new Socket("192.168.0.39", 9999);
             out = new PrintWriter(socket.getOutputStream(), true);
+            out.println("NAME:" + myName);
+            out.println("COLOR:" + myColor.getRed() + "," + myColor.getGreen() + "," + myColor.getBlue());
             new Thread(() -> listen()).start();
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "서버 연결 실패: " + e.getMessage());
@@ -64,6 +73,8 @@ public class SnakeClient extends JPanel implements KeyListener {
         scores.clear();
         alive.clear();
         rankings.clear();
+        nicknames.clear();
+        colors.clear();
         for (String token : msg.split(";")) {
             if (token.isEmpty()) continue;
             if (token.startsWith("FOOD:")) {
@@ -87,6 +98,19 @@ public class SnakeClient extends JPanel implements KeyListener {
                         rankings.add(Integer.parseInt(n));
                     }
                 }
+            } else if (token.startsWith("NAME")) {
+                int idx = token.indexOf(":");
+                int pid = Integer.parseInt(token.substring(4, idx));
+                String name = token.substring(idx + 1);
+                nicknames.put(pid, name);
+            } else if (token.startsWith("COLOR")) {
+                int idx = token.indexOf(":");
+                int pid = Integer.parseInt(token.substring(5, idx));
+                String[] rgb = token.substring(idx + 1).split(",");
+                int r = Integer.parseInt(rgb[0]);
+                int g = Integer.parseInt(rgb[1]);
+                int b = Integer.parseInt(rgb[2]);
+                colors.put(pid, new Color(r, g, b));
             } else if (token.contains(":")) {
                 String[] t = token.split(":");
                 int pid = Integer.parseInt(t[0]);
@@ -138,18 +162,19 @@ public class SnakeClient extends JPanel implements KeyListener {
         g.setColor(Color.RED);
         g.fillRect(food.x * TILE_SIZE, food.y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         for (int id : snakes.keySet()) {
-            if (id == myId) g.setColor(Color.GREEN);
-            else            g.setColor(Color.YELLOW);
+            Color c = colors.getOrDefault(id, id == myId ? Color.GREEN : Color.YELLOW);
+            g.setColor(c);
             for (Point p : snakes.get(id)) {
-                g.fillRect(p.x * TILE_SIZE, p.y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                g.fillArc(p.x * TILE_SIZE, p.y * TILE_SIZE, TILE_SIZE, TILE_SIZE,0,360);
             }
         }
         g.setColor(Color.WHITE);
         int x = 10, y = HEIGHT * TILE_SIZE + 25;
         for (int id : scores.keySet()) {
-            String label = (id == myId ? "나" : "플레이어" + id) + ": " + scores.get(id);
+            String n = nicknames.getOrDefault(id, id == myId ? "나" : "플레이어" + id);
+            String label = n + ": " + scores.get(id);
             g.drawString(label, x, y);
-            x += 120;
+            x += 160;
         }
         if (!myAlive) {
             g.setFont(new Font("굴림", Font.BOLD, 40));
@@ -172,12 +197,14 @@ public class SnakeClient extends JPanel implements KeyListener {
     }
 
     public static void main(String[] args) {
-        JFrame frame = new JFrame("멀티플레이 Snake Game");
-        SnakeClient panel = new SnakeClient();
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setContentPane(panel);
-        frame.pack();
-        frame.setResizable(false);
-        frame.setVisible(true);
+        SwingUtilities.invokeLater(()-> {
+            JFrame frame = new JFrame("멀티플레이 Snake Game");
+            SnakeClient panel = new SnakeClient();
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setContentPane(panel);
+            frame.pack();
+            frame.setResizable(false);
+            frame.setVisible(true);
+        });
     }
 }
